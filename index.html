@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>معلّم اللغة: تجربة</title>
+<style>
+:root{--bg:#f3f7f6;--card:#fff;--ink:#12312f;--mute:#5b7472;--line:#cfdedc;--act:#0b6e63;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1f1e;--card:#172b2a;--ink:#e6f2f0;--mute:#9ab5b2;--line:#2d4745;--act:#1f8f82;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Segoe UI",Tahoma,sans-serif}
+main{max-width:640px;margin:auto;padding:20px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p{color:var(--mute);margin:0 0 16px}
+label{display:block;margin-top:12px}
+input{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px}
+button{width:100%;margin:18px 0 8px;padding:14px;font:inherit;font-weight:700;color:#fff;background:var(--act);border:0;border-radius:10px;cursor:pointer}
+#time{font-size:2.6rem;text-align:center;font-variant-numeric:tabular-nums}
+#status{text-align:center}
+#log div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:8px;white-space:pre-wrap}
+#log .me{margin-inline-start:40px}
+</style>
+</head>
+<body>
+<main>
+<h1>معلّم اللغة: تجربة أولى</h1>
+<p>المفتاح لا يُحفظ. يُرسل إلى Google فقط. استعمل مفتاحاً مجانياً. تنبيه: قد تستخدم Google محادثات الطبقة المجانية لتحسين منتجاتها، فلا تذكر معلومات خاصة.</p>
+<label>مفتاح API<input id="key" type="password" dir="ltr" autocomplete="off"></label>
+<label>اللغة التي تتعلمها<input id="target" value="الإنجليزية"></label>
+<label>لغة الشرح<input id="native" value="العربية"></label>
+<button id="btn">ابدأ المحادثة</button>
+<button id="sum" hidden>ملخص أخطائي</button>
+<div id="time">00:00</div>
+<p id="status">جاهز</p>
+<div id="log" aria-live="polite"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let ws, mic, inCtx, outCtx, proc, timer, playAt = 0, sources = [], last = {};
+
+function say(t){ $('status').textContent = t; }
+
+function addText(who, text){
+  if(!last[who]){
+    const d = document.createElement('div');
+    d.className = who; d.dir = 'auto';
+    $('log').appendChild(d); last[who] = d;
+  }
+  last[who].textContent += text;
+  last[who].scrollIntoView({block:'nearest'});
+}
+
+function toBase64(floats){
+  const pcm = new Int16Array(floats.length);
+  for(let i=0;i<floats.length;i++) pcm[i] = Math.max(-1,Math.min(1,floats[i]))*32767;
+  return btoa(String.fromCharCode(...new Uint8Array(pcm.buffer)));
+}
+
+function play(b64){
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const pcm = new Int16Array(bytes.buffer);
+  const buf = outCtx.createBuffer(1, pcm.length, 24000);
+  buf.getChannelData(0).set(Float32Array.from(pcm, v => v/32768));
+  const s = outCtx.createBufferSource();
+  s.buffer = buf; s.connect(outCtx.destination);
+  playAt = Math.max(playAt, outCtx.currentTime);
+  s.start(playAt); playAt += buf.duration; sources.push(s);
+  s.onended = () => sources = sources.filter(x => x !== s);
+}
+
+function hush(){ sources.forEach(s => s.stop()); sources = []; playAt = 0; }
+
+function startMic(){
+  const src = inCtx.createMediaStreamSource(mic);
+  proc = inCtx.createScriptProcessor(2048,1,1);
+  proc.onaudioprocess = e => {
+    if(ws && ws.readyState === 1) ws.send(JSON.stringify({realtimeInput:{audio:{
+      data: toBase64(e.inputBuffer.getChannelData(0)), mimeType:'audio/pcm;rate=16000'}}}));
+  };
+  src.connect(proc); proc.connect(inCtx.destination);
+}
+
+function cleanup(){
+  clearInterval(timer); hush();
+  if(proc) proc.disconnect();
+  if(mic) mic.getTracks().forEach(t => t.stop());
+  if(inCtx) inCtx.close();
+  if(outCtx) outCtx.close();
+  ws = mic = inCtx = outCtx = proc = null;
+  $('btn').textContent = 'ابدأ المحادثة';
+  $('sum').hidden = true;
+}
+
+async function start(){
+  const key = $('key').value.trim();
+  if(!key) return say('ضع المفتاح أولاً');
+  $('btn').disabled = true;
+  $('log').textContent = ''; last = {}; $('time').textContent = '00:00';
+  try{
+    mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    inCtx = new AudioContext({sampleRate:16000});
+    outCtx = new AudioContext();
+    await outCtx.resume();
+  }catch(e){
+    cleanup(); $('btn').disabled = false;
+    const why = {NotAllowedError:'اسمح للمتصفح باستعمال الميكروفون',NotFoundError:'لا يوجد ميكروفون موصول'}[e.name];
+    return say('تعذر استعمال الميكروفون: ' + (why || e.message));
+  }
+  $('btn').disabled = false;
+
+  $('btn').textContent = 'أنهِ المحادثة';
+  say('جاري الاتصال...');
+  const sock = new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(key));
+  ws = sock;
+  sock.onopen = () => sock.send(JSON.stringify({setup:{
+    model:'models/gemini-live-1',
+    generationConfig:{responseModalities:['AUDIO']},
+    inputAudioTranscription:{}, outputAudioTranscription:{},
+    contextWindowCompression:{slidingWindow:{}},
+    systemInstruction:{parts:[{text:
+      `You are a patient language tutor. The student is learning: ${$('target').value}. ` +
+      `Explain in: ${$('native').value}. Keep turns short. Converse in the target language. ` +
+      `Correct only real mistakes, with the correct sentence and one short reason, then continue. ` +
+      `Short spoken answers such as 'Just studying' are correct: do not correct them. ` +
+      `If a sentence is right but could sound more natural, call it an optional suggestion, not a correction. ` +
+      `Ignore background talk from other people that is not addressed to you.`}]}
+  }}));
+  sock.onmessage = async e => {
+    const msg = JSON.parse(typeof e.data === 'string' ? e.data : await e.data.text());
+    if(ws !== sock) return;
+    if(msg.setupComplete){
+      const t0 = Date.now();
+      say('تكلّم الآن');
+      timer = setInterval(() => {
+        const s = Math.floor((Date.now()-t0)/1000);
+        $('time').textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+      }, 500);
+      startMic(); $('sum').hidden = false;
+    }
+    if(msg.goAway) say('الخادم سينهي الاتصال قريباً');
+    const c = msg.serverContent;
+    if(!c) return;
+    if(c.interrupted) hush();
+    if(c.inputTranscription) addText('me', c.inputTranscription.text || '');
+    if(c.outputTranscription) addText('ai', c.outputTranscription.text || '');
+    (c.modelTurn?.parts || []).forEach(p => p.inlineData && play(p.inlineData.data));
+    if(c.turnComplete) last = {};
+  };
+  sock.onclose = e => {
+    if(ws !== sock) return;
+    say(`انتهى الاتصال عند ${$('time').textContent} (الرمز ${e.code}) ${e.reason}`);
+    cleanup();
+  };
+}
+
+$('sum').onclick = () => {
+  if(ws && ws.readyState === 1) ws.send(JSON.stringify({realtimeInput:{text:
+    `Summarize my mistakes and the new words from this conversation, briefly, in ${$('native').value}.`}}));
+};
+
+$('btn').onclick = () => {
+  if($('btn').textContent === 'ابدأ المحادثة') start();
+  else { cleanup(); say('أنهيت المحادثة عند ' + $('time').textContent); }
+};
+</script>
+</body>
+</html>

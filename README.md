@@ -12,7 +12,7 @@ https://bzou207-gif.github.io/language-tutor/
 2. Click **Create API key** and keep the default project.
 3. Copy the key.
 4. Open the app link above, paste the key and choose your languages.
-5. Press the green button and allow microphone access.
+5. Press the green button and allow microphone access if asked.
 
 Use Chrome, Brave or Safari, not the browser inside a messaging app.
 
@@ -21,13 +21,15 @@ Use Chrome, Brave or Safari, not the browser inside a messaging app.
 - Live voice conversation with a text transcript.
 - Choose the language you learn and the language used for explanations.
 - A summary of your mistakes during the conversation.
+- Beginner lessons (first unit: greetings, 3 sessions) with a spoken test after each.
+- Writing mode: dictation and situation sentences with corrections. No microphone needed.
 - No server, no subscription.
 
 The interface is currently in Arabic.
 
 ## Privacy and limits
 
-- The app does not store your key and sends it only to Google. Never share it.
+- Your key is sent only to Google. It is saved in your browser only if you tick the remember option. Never share it.
 - Google may use free-tier conversations to improve its products, so avoid private information.
 - No bank card is needed. Google sets the free-tier limits and may change them.
 - API keys are for users aged 18 or over.

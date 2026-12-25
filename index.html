@@ -13,40 +13,108 @@ main{max-width:640px;margin:auto;padding:20px}
 h1{font-size:1.5rem;margin:0 0 4px}
 p{color:var(--mute);margin:0 0 16px}
 label{display:block;margin-top:12px}
-input{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px}
+select,input{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px}
 button{width:100%;margin:18px 0 8px;padding:14px;font:inherit;font-weight:700;color:#fff;background:var(--act);border:0;border-radius:10px;cursor:pointer}
 #time{font-size:2.6rem;text-align:center;font-variant-numeric:tabular-nums}
 #status{text-align:center}
 #log div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:8px;white-space:pre-wrap}
 #log .me{margin-inline-start:40px}
+body{padding-bottom:90px}
+[hidden]{display:none!important}
+#bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:10px;background:var(--card);border-top:1px solid var(--line)}
+#bar button{margin:0}
+@media (min-width:1100px){body{padding-bottom:0}#bar{top:20px;bottom:auto;left:auto;right:20px;width:200px;flex-direction:column;border:1px solid var(--line);border-radius:12px}}
+#log.card div{font-size:1.4rem;text-align:center;margin-inline-start:0}
+input[type=checkbox]{width:auto}
+body.live h1,body.live main>label,body.live main>p:not(#status){display:none!important}
+body.live #time{font-size:1.2rem;color:var(--mute)}
+body.live #log.card{min-height:55vh;display:flex;flex-direction:column;justify-content:center}
+dialog{max-width:340px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px}
+dialog button{margin:6px 0}
 </style>
 </head>
 <body>
 <main>
 <h1>معلّم اللغة: تجربة أولى</h1>
-<p>المفتاح لا يُحفظ. يُرسل إلى Google فقط. استعمل مفتاحاً مجانياً. تنبيه: قد تستخدم Google محادثات الطبقة المجانية لتحسين منتجاتها، فلا تذكر معلومات خاصة.</p>
+<p>المفتاح يُرسل إلى Google فقط، ولا يُحفظ إلا إذا اخترت ذلك. استعمل مفتاحاً مجانياً. تنبيه: قد تستخدم Google محادثات الطبقة المجانية لتحسين منتجاتها، فلا تذكر معلومات خاصة.</p>
 <label>مفتاح API<input id="key" type="password" dir="ltr" autocomplete="off"></label>
+<label><input id="keep" type="checkbox"> تذكّر المفتاح على هذا الجهاز (لا تفعّلها على جهاز مشترك)</label>
 <label>اللغة التي تتعلمها<input id="target" value="الإنجليزية"></label>
 <label>لغة الشرح<input id="native" value="العربية"></label>
-<button id="btn">ابدأ المحادثة</button>
-<button id="sum" hidden>ملخص أخطائي</button>
+<label>الوضع<select id="mode"><option value="free">محادثة حرة</option><option value="lesson">مبتدئ: دروس</option><option value="write">الكتابة</option></select></label>
+<label id="pickw" hidden>التمرين<select id="kind"><option value="dictation">إملاء: اسمع واكتب</option><option value="situation">اكتب جملة عن موقف</option></select></label>
+<label id="pick" hidden>الوحدة 1: التحيات<select id="lesson"></select></label>
+<div id="bar"><button id="btn">ابدأ المحادثة</button><button id="test" hidden>اختبرني الآن</button><button id="again" hidden>أعد النطق</button><button id="next" hidden>التالي</button><button id="sum" hidden>ملخص أخطائي</button></div>
 <div id="time">00:00</div>
 <p id="status">جاهز</p>
 <div id="log" aria-live="polite"></div>
+<div id="box" hidden><input id="answer" dir="auto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="اكتب جوابك هنا"><button id="send">صحّح</button></div>
 </main>
+<dialog id="ask"><p>لم تُكمل اختبار هذه الجلسة. إن أنهيت الآن ستبدأها من أولها. هل تريد الإنهاء؟</p>
+<button id="stay">أكمل الدرس</button><button id="leave">نعم، أنهِ</button></dialog>
 <script>
 const $ = id => document.getElementById(id);
 let ws, mic, inCtx, outCtx, proc, timer, playAt = 0, sources = [], last = {};
 
 function say(t){ $('status').textContent = t; }
 
+const LESSONS = [
+  {name:'الجلسة 1: الكلمات', items:['مرحباً','صباح الخير','مساء الخير','ليلة سعيدة','مع السلامة','من فضلك','شكراً','عفواً']},
+  {name:'الجلسة 2: الجمل', items:['ما اسمك؟','اسمي ...','كيف حالك؟','أنا بخير','وأنت؟','تشرفت بمعرفتك','من أين أنت؟','أنا من ...']},
+  {name:'الجلسة 3: الموقف', items:['اسمح لي','آسف','أنا لا أفهم','أعد من فضلك','تكلم ببطء من فضلك','أراك غداً']}
+];
+let hiding = false, testing = false, tested = false, lessonNo = 0;
+const storeKey = () => 'scores:' + $('target').value.trim();
+function scores(){ try{ return JSON.parse(localStorage.getItem(storeKey())) || {}; }catch(e){ return {}; } }
+function drawLessons(){
+  const done = scores(), sel = $('lesson').value;
+  $('lesson').innerHTML = '';
+  LESSONS.forEach((l,i) => {
+    const mark = done[i] === undefined ? '' : (done[i] >= 4 ? ' ✓ ' : ' ↻ ') + done[i] + '/5';
+    $('lesson').add(new Option(l.name + mark, i));
+  });
+  $('lesson').value = sel || 0;
+}
+function instructions(){
+  const t = $('target').value, n = $('native').value;
+  if($('mode').value === 'write') return `You are a patient writing tutor. The student is learning: ${t}. Explain in: ${n}. ` +
+    `The student answers by typing. Use short, beginner-level phrases about greetings and daily life. ` +
+    ($('kind').value === 'dictation'
+      ? `Dictation: when asked for the next item, say only one ${t} phrase, twice, slowly, and nothing else. `
+      : `When asked for the next item, describe one short everyday situation in ${n} and ask the student to write one sentence in ${t}. Say nothing else. `) +
+    `When an answer arrives, check spelling, accents and grammar: give the correct text and briefly explain each real mistake, or confirm it is correct. ` +
+    `Do not give the next item until asked.`;
+  const base = `You are a patient language tutor. The student is learning: ${t}. Explain in: ${n}. Keep turns short. Ignore background talk not addressed to you. `;
+  if($('mode').value === 'free') return base +
+    `Converse in the target language. Correct only real mistakes, with the correct sentence and one short reason, then continue. ` +
+    `Short spoken answers are correct: do not correct them. If a sentence is right but could sound more natural, call it an optional suggestion.`;
+  const review = lessonNo ? `First review quickly these earlier phrases: ${LESSONS[lessonNo-1].items.join(' | ')}. ` : '';
+  const scene = lessonNo === 2
+    ? `After teaching, act out a full meeting between two people using all the phrases of the unit, with as little help as possible. `
+    : `After teaching, act out a short everyday scene where the student must use this session's phrases without being told which one to say. `;
+  return base + `The student is a complete beginner, so speak mostly in ${n}. ` + review +
+    `Teach these phrases (meanings given in Arabic) one at a time: ${LESSONS[lessonNo].items.join(' | ')}. ` +
+    `For each: say it in ${t}, give its meaning, ask the student to repeat, and wait. Help gently with pronunciation. ` +
+    `After every 3 phrases, stop and ask the student to recall those 3 from their meaning or from a situation, without saying them first. ` +
+    `If one is forgotten, give a hint before the answer, and ask it again later. Do not skip the recall or the scene. ` + scene +
+    `When finished, tell the student to press the test button.`;
+}
+function showPicks(){ $('pick').hidden = $('mode').value !== 'lesson'; $('pickw').hidden = $('mode').value !== 'write'; }
+$('mode').onchange = () => { showPicks(); drawLessons(); };
+$('target').onchange = drawLessons;
+
 function addText(who, text){
+  const lesson = $('mode').value === 'lesson';
+  if($('mode').value === 'write' && who === 'me') return;
+  if(hiding && who === 'ai') return;
+  if(lesson && testing && who === 'me') return;
+  if(lesson && who === 'ai' && !last.ai){ $('log').textContent = ''; last = {}; }
   if(!last[who]){
     const d = document.createElement('div');
     d.className = who; d.dir = 'auto';
     $('log').appendChild(d); last[who] = d;
   }
-  last[who].textContent += text;
+  last[who].textContent = (last[who].textContent + text).replace(/\*\*/g, '');
   last[who].scrollIntoView({block:'nearest'});
 }
 
@@ -88,17 +156,22 @@ function cleanup(){
   if(outCtx) outCtx.close();
   ws = mic = inCtx = outCtx = proc = null;
   $('btn').textContent = 'ابدأ المحادثة';
-  $('sum').hidden = true;
+  $('sum').hidden = true; $('test').hidden = true; $('next').hidden = true; $('again').hidden = true; $('box').hidden = true; hiding = false;
+  testing = false;
+  document.body.classList.remove('live'); if($('ask').open) $('ask').close();
+  ['mode','lesson','kind','target','native'].forEach(id => $(id).disabled = false);
 }
 
 async function start(){
   const key = $('key').value.trim();
   if(!key) return say('ضع المفتاح أولاً');
   $('btn').disabled = true;
-  $('log').textContent = ''; last = {}; $('time').textContent = '00:00';
+  $('log').textContent = ''; $('log').className = $('mode').value !== 'free' ? 'card' : ''; last = {}; $('time').textContent = '00:00';
   try{
-    mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
-    inCtx = new AudioContext({sampleRate:16000});
+    if($('mode').value !== 'write'){
+      mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+      inCtx = new AudioContext({sampleRate:16000});
+    }
     outCtx = new AudioContext();
     await outCtx.resume();
   }catch(e){
@@ -109,6 +182,9 @@ async function start(){
   $('btn').disabled = false;
 
   $('btn').textContent = 'أنهِ المحادثة';
+  lessonNo = Number($('lesson').value) || 0;
+  tested = false; document.body.classList.add('live'); savePrefs();
+  ['mode','lesson','kind','target','native'].forEach(id => $(id).disabled = true);
   say('جاري الاتصال...');
   const sock = new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(key));
   ws = sock;
@@ -117,13 +193,9 @@ async function start(){
     generationConfig:{responseModalities:['AUDIO']},
     inputAudioTranscription:{}, outputAudioTranscription:{},
     contextWindowCompression:{slidingWindow:{}},
-    systemInstruction:{parts:[{text:
-      `You are a patient language tutor. The student is learning: ${$('target').value}. ` +
-      `Explain in: ${$('native').value}. Keep turns short. Converse in the target language. ` +
-      `Correct only real mistakes, with the correct sentence and one short reason, then continue. ` +
-      `Short spoken answers such as 'Just studying' are correct: do not correct them. ` +
-      `If a sentence is right but could sound more natural, call it an optional suggestion, not a correction. ` +
-      `Ignore background talk from other people that is not addressed to you.`}]}
+    systemInstruction:{parts:[{text: instructions()}]},
+    tools:[{functionDeclarations:[{name:'record_score', description:'Record the result of the 5-question test once all 5 are answered.',
+      parameters:{type:'OBJECT', properties:{score:{type:'INTEGER', description:'Correct answers, 0 to 5'}}, required:['score']}}]}]
   }}));
   sock.onmessage = async e => {
     const msg = JSON.parse(typeof e.data === 'string' ? e.data : await e.data.text());
@@ -135,9 +207,29 @@ async function start(){
         const s = Math.floor((Date.now()-t0)/1000);
         $('time').textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
       }, 500);
-      startMic(); $('sum').hidden = false;
+      $('sum').hidden = false;
+      if($('mode').value === 'write'){
+        say('استمع ثم اكتب'); $('box').hidden = false; $('next').hidden = false;
+        $('again').hidden = $('kind').value !== 'dictation';
+        nextItem();
+      } else startMic();
+      if($('mode').value === 'lesson'){
+        $('test').hidden = false;
+        sock.send(JSON.stringify({realtimeInput:{text:'Start the lesson now.'}}));
+      }
     }
     if(msg.goAway) say('الخادم سينهي الاتصال قريباً');
+    (msg.toolCall?.functionCalls || []).forEach(f => {
+      const n = Number(f.args?.score);
+      let result = 'ignored: no test in progress';
+      if(f.name === 'record_score' && testing && Number.isInteger(n) && n >= 0 && n <= 5){
+        const done = scores(); done[lessonNo] = Math.max(n, done[lessonNo] || 0);
+        try{ localStorage.setItem(storeKey(), JSON.stringify(done)); }catch(e){}
+        testing = false; tested = true; drawLessons(); result = 'saved';
+        say(`نتيجتك ${n}/5. ` + (n >= 4 ? 'أحسنت، انتقل للجلسة التالية.' : 'أعد هذه الجلسة لتثبيتها.'));
+      }
+      sock.send(JSON.stringify({toolResponse:{functionResponses:[{id:f.id, name:f.name, response:{result}}]}}));
+    });
     const c = msg.serverContent;
     if(!c) return;
     if(c.interrupted) hush();
@@ -158,10 +250,63 @@ $('sum').onclick = () => {
     `Summarize my mistakes and the new words from this conversation, briefly, in ${$('native').value}.`}}));
 };
 
+$('test').onclick = () => {
+  if(!ws || ws.readyState !== 1) return;
+  testing = true;
+  $('log').textContent = ''; last = {}; hush();
+  ws.send(JSON.stringify({realtimeInput:{text:
+    `Test me now on the phrases of this session: exactly 5 spoken questions, one at a time. Each question describes a real situation in ${$('native').value} ` +
+    `(for example: you enter a shop in the morning, what do you say?) and I answer in ${$('target').value}. Do not ask for a plain translation. ` +
+    `Accept any answer that is natural in that situation. ` +
+    `Do not reveal an answer before I try. After the fifth answer, call record_score, then tell me my score and what to review.`}}));
+};
+drawLessons();
+
+function tell(text){ if(ws && ws.readyState === 1) ws.send(JSON.stringify({realtimeInput:{text}})); }
+function nextItem(){
+  hush(); $('log').textContent = ''; last = {}; $('answer').value = ''; $('send').disabled = false;
+  hiding = $('kind').value === 'dictation';
+  say(hiding ? 'استمع ثم اكتب' : 'اقرأ الموقف ثم اكتب');
+  tell('Give me the next item.');
+}
+function submit(){
+  const a = $('answer').value.trim();
+  if(!a || $('send').disabled) return;
+  hush(); hiding = false; $('send').disabled = true; $('log').textContent = ''; last = {};
+  const d = document.createElement('div'); d.className = 'me'; d.dir = 'auto'; d.textContent = a; $('log').appendChild(d);
+  say('التصحيح');
+  tell('My written answer: ' + a);
+}
+$('send').onclick = submit;
+$('answer').onkeydown = e => { if(e.key === 'Enter' && !e.isComposing) submit(); };
+$('next').onclick = nextItem;
+$('again').onclick = () => tell('Say the same phrase again, slowly, and nothing else.');
+const unfinished = () => !!ws && $('mode').value === 'lesson' && !tested;
+function finish(){ cleanup(); say('أنهيت المحادثة عند ' + $('time').textContent); }
 $('btn').onclick = () => {
   if($('btn').textContent === 'ابدأ المحادثة') start();
-  else { cleanup(); say('أنهيت المحادثة عند ' + $('time').textContent); }
+  else if(unfinished()) $('ask').showModal();
+  else finish();
 };
+$('stay').onclick = () => $('ask').close();
+$('leave').onclick = finish;
+window.onbeforeunload = e => { if(unfinished()){ e.preventDefault(); e.returnValue = ''; } };
+
+function savePrefs(){
+  try{
+    localStorage.setItem('prefs', JSON.stringify(Object.fromEntries(['target','native','mode','lesson','kind'].map(id => [id, $(id).value]))));
+    if($('keep').checked) localStorage.setItem('apikey', $('key').value.trim());
+    else localStorage.removeItem('apikey');
+  }catch(e){}
+}
+$('keep').onchange = () => { if(!$('keep').checked) try{ localStorage.removeItem('apikey'); }catch(e){} };
+try{
+  const p = JSON.parse(localStorage.getItem('prefs')) || {};
+  ['target','native','mode','kind'].forEach(id => { if(p[id]) $(id).value = p[id]; });
+  drawLessons(); if(p.lesson) $('lesson').value = p.lesson;
+  const k = localStorage.getItem('apikey'); if(k){ $('key').value = k; $('keep').checked = true; }
+  showPicks();
+}catch(e){}
 </script>
 </body>
 </html>

@@ -37,6 +37,8 @@ The interface is currently in Arabic.
 
 ## Feedback
 
+The report button, and your answer to "why are you learning?" at first use, are sent anonymously to the project's Supabase database. Do not include private information.
+
 Found a problem or have an idea? [Open an issue](https://github.com/bzou207-gif/language-tutor/issues).
 
 ## بالعربية

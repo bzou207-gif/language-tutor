@@ -31,25 +31,50 @@ body.live #time{font-size:1.2rem;color:var(--mute)}
 body.live #log.card{min-height:55vh;display:flex;flex-direction:column;justify-content:center}
 dialog{max-width:340px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px}
 dialog button{margin:6px 0}
+#how{display:none;margin-top:8px}
+body.setup #how{display:none}body.setup.s2 #how{display:block}
+body.setup main>label:not(.cur),body.setup #bar,body.setup #time,body.setup #status,body.setup #log{display:none!important}
+body.ready:not(.edit) main>label[data-step]:not([data-step="5"]),body.ready:not(.edit) main>p:not(#status),body.ready:not(.live) #time{display:none}
+body.ready.nokey:not(.edit):not(.live) main>label[data-step="2"]{display:block}
+body.live #cfg{display:none}
+#cfg{position:fixed;top:10px;left:10px;width:auto;margin:0;padding:6px 14px;z-index:5}
+body.ready main{padding-top:64px}
+body.ready.edit main>label[data-step="4"],body.ready.edit main>label[data-step="5"],body.ready.edit #bar,body.ready.edit #status,body.ready.edit #log{display:none!important}
+#rep{position:fixed;top:56px;left:10px;width:auto;margin:0;padding:6px 14px;background:#f5c518;color:#222;z-index:5}
+body:not(.ready) #rep,body.live #rep{display:none}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+:root[data-theme=light]{--bg:#ffffff;--card:#f5f8f6;--ink:#14261c;--mute:#55695d;--line:#d5e3da;--act:#15803d;color-scheme:light}
+:root[data-theme=dark]{--bg:#050b1a;--card:#0e1930;--ink:#e8f1fb;--mute:#93a9c4;--line:#22344f;--act:#0369a1;color-scheme:dark}
+#top{position:fixed;top:10px;left:10px;display:flex;gap:8px;direction:ltr;z-index:5}
+#top button{position:static;width:auto;margin:0;padding:6px 14px}
+body.live #top{display:none}
 </style>
 </head>
 <body>
 <main>
 <h1>معلّم اللغة: تجربة أولى</h1>
 <p>المفتاح يُرسل إلى Google فقط، ولا يُحفظ إلا إذا اخترت ذلك. استعمل مفتاحاً مجانياً. تنبيه: قد تستخدم Google محادثات الطبقة المجانية لتحسين منتجاتها، فلا تذكر معلومات خاصة.</p>
-<label>مفتاح API<input id="key" type="password" dir="ltr" autocomplete="off"></label>
-<label><input id="keep" type="checkbox"> تذكّر المفتاح على هذا الجهاز (لا تفعّلها على جهاز مشترك)</label>
-<label>اللغة التي تتعلمها<input id="target" value="الإنجليزية"></label>
-<label>لغة الشرح<input id="native" value="العربية"></label>
-<label>الوضع<select id="mode"><option value="free">محادثة حرة</option><option value="lesson">مبتدئ: دروس</option><option value="write">الكتابة</option></select></label>
-<label id="pickw" hidden>التمرين<select id="kind"><option value="dictation">إملاء: اسمع واكتب</option><option value="situation">اكتب جملة عن موقف</option></select></label>
-<label id="pick" hidden>الوحدة 1: التحيات<select id="lesson"></select></label>
+<label data-step="1">لغتك الأم (بها يشرح المعلّم)<input id="native" value="العربية"></label>
+<label data-step="2">مفتاح API<input id="key" type="password" dir="ltr" autocomplete="off"></label>
+<details id="how"><summary>كيف أحصل على مفتاح مجاني؟</summary><ol><li>افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> وسجّل الدخول.</li><li>اضغط Create API key.</li><li>انسخه والصقه هنا.</li></ol><p>لا تُضف بطاقة بنكية. الخدمة لمن عمره 18 سنة أو أكثر.</p></details>
+<label data-step="2"><input id="keep" type="checkbox"> تذكّر المفتاح على هذا الجهاز (لا تفعّلها على جهاز مشترك)</label>
+<label data-step="3">اللغة التي تتعلمها<input id="target" value="الإنجليزية"></label>
+
+<label data-step="4">لماذا تتعلم هذه اللغة؟ (قد يُرسل جوابك إلينا دون اسمك)<select id="why"><option value="fun">للمتعة</option><option value="work">للعمل</option><option value="people">للتواصل مع الناس</option><option value="other">لغرض آخر</option></select></label>
+<label data-step="5">الوضع<select id="mode"><option value="free">محادثة حرة</option><option value="lesson">مبتدئ: دروس</option><option value="write">الكتابة</option></select></label>
+<label data-step="5" id="pickw" hidden>التمرين<select id="kind"><option value="dictation">إملاء: اسمع واكتب</option><option value="situation">اكتب جملة عن موقف</option></select></label>
+<label data-step="5" id="pick" hidden>الوحدة 1: التحيات<select id="lesson"></select></label>
+<div id="top"><button id="cfg" hidden>⚙ الإعدادات</button><button id="theme"></button></div>
+<button id="rep">⚠ إبلاغ</button>
+<div id="nav" hidden><button id="forward">التالي</button><button id="back">رجوع</button></div>
 <div id="bar"><button id="btn">ابدأ المحادثة</button><button id="test" hidden>اختبرني الآن</button><button id="again" hidden>أعد النطق</button><button id="next" hidden>التالي</button><button id="sum" hidden>ملخص أخطائي</button></div>
 <div id="time">00:00</div>
 <p id="status">جاهز</p>
 <div id="log" aria-live="polite"></div>
 <div id="box" hidden><input id="answer" dir="auto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="اكتب جوابك هنا"><button id="send">صحّح</button></div>
 </main>
+<dialog id="report"><p>صف المشكلة أو اقترح فكرة. تُرسل إلينا دون اسمك، فلا تكتب معلومات خاصة أو مفتاحك.</p>
+<textarea id="msg" rows="5" maxlength="1000"></textarea><p id="sent"></p><button id="push">أرسل</button><button id="shut">إغلاق</button></dialog>
 <dialog id="ask"><p>لم تُكمل اختبار هذه الجلسة. إن أنهيت الآن ستبدأها من أولها. هل تريد الإنهاء؟</p>
 <button id="stay">أكمل الدرس</button><button id="leave">نعم، أنهِ</button></dialog>
 <script>
@@ -150,6 +175,7 @@ function startMic(){
 
 function cleanup(){
   clearInterval(timer); hush();
+  if(ws){ ws.onclose = null; ws.close(); }
   if(proc) proc.disconnect();
   if(mic) mic.getTracks().forEach(t => t.stop());
   if(inCtx) inCtx.close();
@@ -164,7 +190,7 @@ function cleanup(){
 
 async function start(){
   const key = $('key').value.trim();
-  if(!key) return say('ضع المفتاح أولاً');
+  if(!key){ document.body.classList.add('nokey'); return say('ضع المفتاح أولاً'); }
   $('btn').disabled = true;
   $('log').textContent = ''; $('log').className = $('mode').value !== 'free' ? 'card' : ''; last = {}; $('time').textContent = '00:00';
   try{
@@ -193,7 +219,8 @@ async function start(){
     generationConfig:{responseModalities:['AUDIO']},
     inputAudioTranscription:{}, outputAudioTranscription:{},
     contextWindowCompression:{slidingWindow:{}},
-    systemInstruction:{parts:[{text: instructions()}]},
+    systemInstruction:{parts:[{text: instructions() + ` The student's reason for learning: ${
+      {fun:'enjoyment', work:'work', people:'talking with people', other:'not specified'}[$('why').value]}. Choose topics and situations that fit it.`}]},
     tools:[{functionDeclarations:[{name:'record_score', description:'Record the result of the 5-question test once all 5 are answered.',
       parameters:{type:'OBJECT', properties:{score:{type:'INTEGER', description:'Correct answers, 0 to 5'}}, required:['score']}}]}]
   }}));
@@ -294,7 +321,7 @@ window.onbeforeunload = e => { if(unfinished()){ e.preventDefault(); e.returnVal
 
 function savePrefs(){
   try{
-    localStorage.setItem('prefs', JSON.stringify(Object.fromEntries(['target','native','mode','lesson','kind'].map(id => [id, $(id).value]))));
+    localStorage.setItem('prefs', JSON.stringify(Object.fromEntries(['target','native','mode','lesson','kind','why'].map(id => [id, $(id).value]))));
     if($('keep').checked) localStorage.setItem('apikey', $('key').value.trim());
     else localStorage.removeItem('apikey');
   }catch(e){}
@@ -302,11 +329,74 @@ function savePrefs(){
 $('keep').onchange = () => { if(!$('keep').checked) try{ localStorage.removeItem('apikey'); }catch(e){} };
 try{
   const p = JSON.parse(localStorage.getItem('prefs')) || {};
-  ['target','native','mode','kind'].forEach(id => { if(p[id]) $(id).value = p[id]; });
+  ['target','native','mode','kind','why'].forEach(id => { if(p[id]) $(id).value = p[id]; });
   drawLessons(); if(p.lesson) $('lesson').value = p.lesson;
   const k = localStorage.getItem('apikey'); if(k){ $('key').value = k; $('keep').checked = true; }
   showPicks();
 }catch(e){}
+
+// Supabase: put your project URL and PUBLISHABLE key here (never the secret key)
+const SB_URL = 'https://bwhqqtomgdpggbtunpbt.supabase.co', SB_KEY = 'sb_publishable_R6muWCEkbBgyx2RBHQo3qQ_-ZmTb-ac';
+async function sendFeedback(kind, message){
+  if(!SB_URL || !SB_KEY) return false;
+  try{
+    const res = await fetch(SB_URL + '/rest/v1/feedback', {method:'POST',
+      headers:{apikey:SB_KEY, 'Content-Type':'application/json', Prefer:'return=minimal'},
+      body:JSON.stringify({kind, message})});
+    return res.ok;
+  }catch(e){ return false; }
+}
+$('rep').onclick = () => { $('sent').textContent = ''; $('report').showModal(); };
+$('shut').onclick = () => $('report').close();
+$('push').onclick = async () => {
+  const text = $('msg').value.trim();
+  if(!text) return;
+  $('push').disabled = true;
+  const ok = await sendFeedback('report', text);
+  $('push').disabled = false;
+  if(ok) $('msg').value = '';
+  $('sent').textContent = ok ? 'وصلنا، شكراً!' : SB_URL ? 'تعذر الإرسال، حاول لاحقاً.' : 'الإبلاغ لم يُفعّل بعد.';
+};
+
+function setTheme(t){
+  document.documentElement.dataset.theme = t;
+  $('theme').textContent = t === 'dark' ? '☀️ فاتح' : '🌙 داكن';
+}
+let saved = null; try{ saved = localStorage.getItem('theme'); }catch(e){}
+setTheme(saved || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('theme').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(t); try{ localStorage.setItem('theme', t); }catch(e){}
+};
+
+let step = 1;
+function showStep(){
+  document.body.className = 'setup s' + step;
+  document.querySelectorAll('[data-step]').forEach(el => el.classList.toggle('cur', Number(el.dataset.step) === step));
+  $('nav').hidden = false; $('back').hidden = step === 1;
+  $('forward').textContent = step === 5 ? 'ابدأ الدراسة' : 'التالي';
+  showPicks();
+}
+$('forward').onclick = () => {
+  const need = {1:'native', 2:'key', 3:'target'}[step];
+  if(need && !$(need).value.trim()) return $(need).focus();
+  if(step < 5){ step++; return showStep(); }
+  $('nav').hidden = true; savePrefs(); ready();
+  try{ localStorage.setItem('onboarded','1'); }catch(e){}
+  sendFeedback('why', $('why').value);
+  start();
+};
+$('back').onclick = () => { step--; showStep(); };
+let seen = false; try{ seen = !!localStorage.getItem('onboarded'); }catch(e){}
+function ready(){
+  document.body.className = 'ready' + ($('key').value.trim() ? '' : ' nokey');
+  $('cfg').hidden = false; $('cfg').textContent = '⚙ الإعدادات';
+}
+$('cfg').onclick = () => {
+  if(document.body.classList.contains('edit')){ savePrefs(); ready(); }
+  else { document.body.classList.add('edit'); $('cfg').textContent = 'تم'; }
+};
+if(seen) ready(); else showStep();
 </script>
 </body>
 </html>

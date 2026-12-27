@@ -48,6 +48,16 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
 #top{position:fixed;top:10px;left:10px;display:flex;gap:8px;direction:ltr;z-index:5}
 #top button{position:static;width:auto;margin:0;padding:6px 14px}
 body.live #top{display:none}
+#keys button{width:auto;margin:6px 3px 0;padding:6px 14px;font-size:1.2rem}
+.word{font-size:2.4rem!important;text-align:center}
+#answer.ok{border:2px solid #16a34a}#answer.bad{border:2px solid #dc2626}
+#bar button,#top button,#send{display:inline-flex;align-items:center;justify-content:center}
+#top button{width:42px;height:42px;padding:0}
+#bar{justify-content:center}
+#bar button{width:56px;height:52px;padding:0}
+@media (min-width:1100px){#bar{width:78px;align-items:center}}
+#rep{top:62px;border-radius:999px;padding:8px 16px;font-size:.95rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#rep:hover{filter:brightness(1.08)}
 </style>
 </head>
 <body>
@@ -62,16 +72,16 @@ body.live #top{display:none}
 
 <label data-step="4">لماذا تتعلم هذه اللغة؟ (قد يُرسل جوابك إلينا دون اسمك)<select id="why"><option value="fun">للمتعة</option><option value="work">للعمل</option><option value="people">للتواصل مع الناس</option><option value="other">لغرض آخر</option></select></label>
 <label data-step="5">الوضع<select id="mode"><option value="free">محادثة حرة</option><option value="lesson">مبتدئ: دروس</option><option value="write">الكتابة</option></select></label>
-<label data-step="5" id="pickw" hidden>التمرين<select id="kind"><option value="dictation">إملاء: اسمع واكتب</option><option value="situation">اكتب جملة عن موقف</option></select></label>
+<label data-step="5" id="pickw" hidden>التمرين<select id="kind"><option value="copy">شاهد ثم قلّد (للمبتدئ)</option><option value="dictation">إملاء: اسمع واكتب</option><option value="situation">اكتب جملة عن موقف</option></select></label>
 <label data-step="5" id="pick" hidden>الوحدة 1: التحيات<select id="lesson"></select></label>
 <div id="top"><button id="cfg" hidden>⚙ الإعدادات</button><button id="theme"></button></div>
-<button id="rep">⚠ إبلاغ</button>
+<button id="rep">💬 مشكلة أو فكرة؟</button>
 <div id="nav" hidden><button id="forward">التالي</button><button id="back">رجوع</button></div>
 <div id="bar"><button id="btn">ابدأ المحادثة</button><button id="test" hidden>اختبرني الآن</button><button id="again" hidden>أعد النطق</button><button id="next" hidden>التالي</button><button id="sum" hidden>ملخص أخطائي</button></div>
 <div id="time">00:00</div>
 <p id="status">جاهز</p>
 <div id="log" aria-live="polite"></div>
-<div id="box" hidden><input id="answer" dir="auto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="اكتب جوابك هنا"><button id="send">صحّح</button></div>
+<div id="box" hidden><input id="answer" dir="auto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="اكتب جوابك هنا"><div id="keys" dir="auto"></div><button id="send">صحّح</button></div>
 </main>
 <dialog id="report"><p>صف المشكلة أو اقترح فكرة. تُرسل إلينا دون اسمك، فلا تكتب معلومات خاصة أو مفتاحك.</p>
 <textarea id="msg" rows="5" maxlength="1000"></textarea><p id="sent"></p><button id="push">أرسل</button><button id="shut">إغلاق</button></dialog>
@@ -81,6 +91,22 @@ body.live #top{display:none}
 const $ = id => document.getElementById(id);
 let ws, mic, inCtx, outCtx, proc, timer, playAt = 0, sources = [], last = {};
 
+const ICONS = {
+  play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>', stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
+  test:'<path d="M9 11l3 3 8-8M20 13v6a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9"/>',
+  sum:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  sound:'<path d="M11 5L6 9H2v6h4l5 4zM15.500 8.500a5 5 0 010 7M19 5a10 10 0 010 14"/>',
+  next:'<path d="M19 12H5M11 18l-6-6 6-6"/>', check:'<path d="M4 12l5 5L20 6"/>',
+  gear:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',
+  moon:'<path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/>'
+};
+function icon(id, name, label){
+  const b = $(id); b.dataset.icon = name; b.title = label; b.setAttribute('aria-label', label);
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+[['btn','play','ابدأ المحادثة'],['test','test','اختبرني'],['sum','sum','ملخص أخطائي'],['again','sound','أعد النطق'],['next','next','التالي'],['send','check','صحّح']]
+  .forEach(a => icon(...a));
 function say(t){ $('status').textContent = t; }
 
 const LESSONS = [
@@ -104,9 +130,10 @@ function instructions(){
   const t = $('target').value, n = $('native').value;
   if($('mode').value === 'write') return `You are a patient writing tutor. The student is learning: ${t}. Explain in: ${n}. ` +
     `The student answers by typing. Use short, beginner-level phrases about greetings and daily life. ` +
+    ($('kind').value === 'copy' ? `When asked for the next item, call show_word with one new short ${t} word or phrase and its meaning in ${n}, then say the ${t} word once, slowly, and nothing else. ` : '') +
     ($('kind').value === 'dictation'
       ? `Dictation: when asked for the next item, say only one ${t} phrase, twice, slowly, and nothing else. `
-      : `When asked for the next item, describe one short everyday situation in ${n} and ask the student to write one sentence in ${t}. Say nothing else. `) +
+      : $('kind').value === 'copy' ? '' : `When asked for the next item, describe one short everyday situation in ${n} and ask the student to write one sentence in ${t}. Say nothing else. `) +
     `When an answer arrives, check spelling, accents and grammar: give the correct text and briefly explain each real mistake, or confirm it is correct. ` +
     `Do not give the next item until asked.`;
   const base = `You are a patient language tutor. The student is learning: ${t}. Explain in: ${n}. Keep turns short. Ignore background talk not addressed to you. `;
@@ -174,14 +201,15 @@ function startMic(){
 }
 
 function cleanup(){
-  clearInterval(timer); hush();
+  clearInterval(timer); clearTimeout(auto); hush();
+  phase = 'learn'; learned = []; word = ''; hint = null; $('keys').textContent = ''; $('answer').readOnly = false;
   if(ws){ ws.onclose = null; ws.close(); }
   if(proc) proc.disconnect();
   if(mic) mic.getTracks().forEach(t => t.stop());
   if(inCtx) inCtx.close();
   if(outCtx) outCtx.close();
   ws = mic = inCtx = outCtx = proc = null;
-  $('btn').textContent = 'ابدأ المحادثة';
+  icon('btn','play','ابدأ المحادثة');
   $('sum').hidden = true; $('test').hidden = true; $('next').hidden = true; $('again').hidden = true; $('box').hidden = true; hiding = false;
   testing = false;
   document.body.classList.remove('live'); if($('ask').open) $('ask').close();
@@ -207,7 +235,7 @@ async function start(){
   }
   $('btn').disabled = false;
 
-  $('btn').textContent = 'أنهِ المحادثة';
+  icon('btn','stop','أنهِ المحادثة');
   lessonNo = Number($('lesson').value) || 0;
   tested = false; document.body.classList.add('live'); savePrefs();
   ['mode','lesson','kind','target','native'].forEach(id => $(id).disabled = true);
@@ -221,7 +249,9 @@ async function start(){
     contextWindowCompression:{slidingWindow:{}},
     systemInstruction:{parts:[{text: instructions() + ` The student's reason for learning: ${
       {fun:'enjoyment', work:'work', people:'talking with people', other:'not specified'}[$('why').value]}. Choose topics and situations that fit it.`}]},
-    tools:[{functionDeclarations:[{name:'record_score', description:'Record the result of the 5-question test once all 5 are answered.',
+    tools:[{functionDeclarations:[{name:'show_word', description:'Show the student a word to copy.',
+      parameters:{type:'OBJECT', properties:{word:{type:'STRING'}, meaning:{type:'STRING'}}, required:['word','meaning']}},
+      {name:'record_score', description:'Record the result of the 5-question test once all 5 are answered.',
       parameters:{type:'OBJECT', properties:{score:{type:'INTEGER', description:'Correct answers, 0 to 5'}}, required:['score']}}]}]
   }}));
   sock.onmessage = async e => {
@@ -236,8 +266,9 @@ async function start(){
       }, 500);
       $('sum').hidden = false;
       if($('mode').value === 'write'){
-        say('استمع ثم اكتب'); $('box').hidden = false; $('next').hidden = false;
-        $('again').hidden = $('kind').value !== 'dictation';
+        say($('kind').value === 'copy' ? 'انظر ثم قلّد' : 'استمع ثم اكتب'); $('box').hidden = false; $('next').hidden = false;
+        $('again').hidden = $('kind').value === 'situation';
+        $('send').hidden = false;
         nextItem();
       } else startMic();
       if($('mode').value === 'lesson'){
@@ -249,6 +280,9 @@ async function start(){
     (msg.toolCall?.functionCalls || []).forEach(f => {
       const n = Number(f.args?.score);
       let result = 'ignored: no test in progress';
+      if(f.name === 'show_word' && $('kind').value === 'copy' && f.args?.word){
+        word = String(f.args.word); meaning = String(f.args.meaning || ''); if(phase === 'learn') drawWord(); result = 'shown';
+      }
       if(f.name === 'record_score' && testing && Number.isInteger(n) && n >= 0 && n <= 5){
         const done = scores(); done[lessonNo] = Math.max(n, done[lessonNo] || 0);
         try{ localStorage.setItem(storeKey(), JSON.stringify(done)); }catch(e){}
@@ -290,28 +324,126 @@ $('test').onclick = () => {
 drawLessons();
 
 function tell(text){ if(ws && ws.readyState === 1) ws.send(JSON.stringify({realtimeInput:{text}})); }
+let word = '', meaning = '', auto = null, phase = 'learn', learned = [], queue = [], hint = null, score = 0, missed = new Set();
+const norm = t => t.normalize('NFC').toLocaleLowerCase().replace(/[.,!?;:'’"¿¡。、！？؟،]/g,'').replace(/\s+/g,' ').trim();
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x,y) => x[0]-y[0]).map(x => x[1]);
+const free = c => !norm(c);   // spaces and punctuation are filled in for the student
+function card(text, cls){
+  const d = document.createElement('div'); d.className = cls; d.dir = 'auto'; d.textContent = text; $('log').appendChild(d);
+}
+function view(cards){
+  $('log').textContent = ''; last = {}; $('answer').value = ''; $('answer').className = ''; $('answer').readOnly = false; $('send').disabled = false;
+  cards.forEach(c => card(...c));
+}
+function keys(letters, press){
+  $('keys').textContent = '';
+  letters.forEach(c => { const b = document.createElement('button'); b.textContent = c; b.onclick = () => press(c); $('keys').appendChild(b); });
+}
+function typeKey(c){
+  const i = $('answer');
+  i.value = c === '⌫' ? [...i.value].slice(0,-1).join('') : i.value + (c === '␣' ? ' ' : c);
+  i.oninput();
+}
+const lettersOf = w => [...w.normalize('NFC')].filter(c => !free(c));
+function drawWord(){   // learning: the word is visible, copy it
+  hint = null; view([[word,'word'],[meaning,'ai']]); $('send').hidden = true;
+  keys([...new Set(lettersOf(word))].sort().concat('␣','⌫'), typeKey);
+  say(`انظر ثم قلّد (${learned.length + 1} من 5)`);
+}
+function ask(item){    // testing: only the meaning and the sound
+  ({word, meaning} = item); hint = null; view([[meaning,'ai']]); $('send').hidden = false; hiding = true;
+  const own = new Set(lettersOf(word));
+  const extra = shuffle([...new Set(learned.flatMap(x => lettersOf(x.word)).concat([...'aeiourstnl']))].filter(c => !own.has(c) && /\p{Script=Latin}/u.test(c) === /\p{Script=Latin}/u.test(word))).slice(0,3);
+  keys(shuffle([...own, ...extra]).concat('␣','⌫'), typeKey);
+  say('اكتبها من ذاكرتك');
+  tell(`Say only this ${$('target').value} word, once and slowly: "${word}"`);
+}
+function matched(target, typed){   // which letters of the target did the student get, in order (LCS)
+  const a = target.map(c => c.toLocaleLowerCase()), b = [...typed.normalize('NFC').toLocaleLowerCase()];
+  const L = Array.from({length:a.length+1}, () => Array(b.length+1).fill(0));
+  for(let i=a.length-1;i>=0;i--) for(let j=b.length-1;j>=0;j--) L[i][j] = a[i]===b[j] ? L[i+1][j+1]+1 : Math.max(L[i+1][j], L[i][j+1]);
+  const ok = a.map(() => false);
+  for(let i=0,j=0;i<a.length && j<b.length;){ if(a[i]===b[j]){ ok[i]=true; i++; j++; } else if(L[i+1][j] >= L[i][j+1]) i++; else j++; }
+  return ok;
+}
+function showHint(){
+  const h = hint, blank = h.got.indexOf(null);
+  if(blank < 0){ view([[word,'word'],[meaning,'ai']]); $('keys').textContent = ''; $('send').disabled = true; say('أكملتها! ستعود إليك لاحقاً'); auto = setTimeout(advance, 1800); return; }
+  view([[h.got.map(c => c ?? '_').join(' '),'word'],[meaning,'ai']]); $('answer').readOnly = true; $('send').hidden = true;
+  const need = h.chars.filter((c,i) => h.got[i] === null);
+  keys(shuffle([...new Set(need.concat(h.extra))]), c => {
+    if(c.toLocaleLowerCase() === h.chars[blank].toLocaleLowerCase()){ h.got[blank] = h.chars[blank]; h.wrong = 0; showHint(); }
+    else if(++h.wrong >= 2){ h.got[blank] = h.chars[blank]; h.wrong = 0; showHint(); say('هذا هو الحرف، أكمل'); }
+    else say('ليس هذا الحرف، حاول مرة أخرى');
+  });
+  say('اختر الحرف الناقص');
+}
+function checkCopy(a){
+  if(!word) return;
+  clearTimeout(auto);
+  const right = norm(a) === norm(word);
+  if(phase === 'learn'){
+    if(!right){ drawWord(); return say('ليست مطابقة، انظر وحاول مرة أخرى'); }
+    learned.push({word, meaning}); word = ''; $('send').disabled = true; say('أحسنت!'); auto = setTimeout(advance, 1000);
+    return;
+  }
+  if(right){
+    if(!missed.has(word)) score++;
+    view([[word,'word'],[meaning,'ai']]); $('keys').textContent = ''; $('send').disabled = true; say('صحيح!'); auto = setTimeout(advance, 1200);
+    return;
+  }
+  if(!missed.has(word)){ missed.add(word); queue.push({word, meaning}); }
+  const chars = [...word.normalize('NFC')], ok = matched(chars, a);
+  const got = chars.map((c,i) => ok[i] || free(c) ? c : null);
+  if(!got.includes(null)){ $('answer').value = ''; return say('فيها حروف زائدة، اكتبها من جديد'); }
+  hint = {chars, got, wrong:0, extra:shuffle(lettersOf(learned.map(x => x.word).join('')).filter(c => !chars.includes(c))).slice(0,3)};
+  showHint();
+}
+function advance(){
+  clearTimeout(auto); hush();
+  if(phase === 'learn' && learned.length >= 5){ phase = 'test'; queue = shuffle([...learned]); score = 0; missed = new Set(); }
+  if(phase === 'test'){
+    if(queue.length) return ask(queue.shift());
+    view([[`${score} من 5 من أول محاولة`,'word']]); $('keys').textContent = ''; word = ''; $('send').disabled = true;
+    phase = 'learn'; learned = []; say('جولة جديدة بعد قليل'); auto = setTimeout(advance, 4000);
+    return;
+  }
+  view([]); $('keys').textContent = ''; word = ''; hiding = true; say('كلمة جديدة...');
+  tell('Give me the next item.' + (learned.length ? ' Do not repeat: ' + learned.map(x => x.word).join(', ') : ''));
+}
 function nextItem(){
+  clearTimeout(auto);
+  if($('kind').value === 'copy') return advance();
   hush(); $('log').textContent = ''; last = {}; $('answer').value = ''; $('send').disabled = false;
-  hiding = $('kind').value === 'dictation';
+  hiding = $('kind').value !== 'situation';
+  word = ''; $('keys').textContent = ''; $('answer').className = '';
   say(hiding ? 'استمع ثم اكتب' : 'اقرأ الموقف ثم اكتب');
   tell('Give me the next item.');
 }
 function submit(){
   const a = $('answer').value.trim();
   if(!a || $('send').disabled) return;
+  if($('kind').value === 'copy') return checkCopy(a);
   hush(); hiding = false; $('send').disabled = true; $('log').textContent = ''; last = {};
   const d = document.createElement('div'); d.className = 'me'; d.dir = 'auto'; d.textContent = a; $('log').appendChild(d);
   say('التصحيح');
   tell('My written answer: ' + a);
 }
 $('send').onclick = submit;
+$('answer').oninput = () => {
+  const typed = norm($('answer').value);
+  const copying = $('kind').value === 'copy';
+  $('answer').className = !copying || !typed || phase === 'test' ? '' : norm(word).startsWith(typed) ? 'ok' : 'bad';
+  clearTimeout(auto);
+  if(copying && word && !$('send').disabled && (typed === norm(word) || (phase === 'test' && [...typed].length >= [...norm(word)].length))) auto = setTimeout(submit, typed === norm(word) ? 600 : 1500);
+};
 $('answer').onkeydown = e => { if(e.key === 'Enter' && !e.isComposing) submit(); };
 $('next').onclick = nextItem;
 $('again').onclick = () => tell('Say the same phrase again, slowly, and nothing else.');
 const unfinished = () => !!ws && $('mode').value === 'lesson' && !tested;
-function finish(){ cleanup(); say('أنهيت المحادثة عند ' + $('time').textContent); }
+function finish(){ cleanup(); if($('mode').value !== 'free') $('log').textContent = ''; say('أنهيت المحادثة عند ' + $('time').textContent); }
 $('btn').onclick = () => {
-  if($('btn').textContent === 'ابدأ المحادثة') start();
+  if($('btn').dataset.icon !== 'stop') start();
   else if(unfinished()) $('ask').showModal();
   else finish();
 };
@@ -360,7 +492,7 @@ $('push').onclick = async () => {
 
 function setTheme(t){
   document.documentElement.dataset.theme = t;
-  $('theme').textContent = t === 'dark' ? '☀️ فاتح' : '🌙 داكن';
+  icon('theme', t === 'dark' ? 'sun' : 'moon', t === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن');
 }
 let saved = null; try{ saved = localStorage.getItem('theme'); }catch(e){}
 setTheme(saved || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
@@ -390,11 +522,11 @@ $('back').onclick = () => { step--; showStep(); };
 let seen = false; try{ seen = !!localStorage.getItem('onboarded'); }catch(e){}
 function ready(){
   document.body.className = 'ready' + ($('key').value.trim() ? '' : ' nokey');
-  $('cfg').hidden = false; $('cfg').textContent = '⚙ الإعدادات';
+  $('cfg').hidden = false; icon('cfg','gear','الإعدادات');
 }
 $('cfg').onclick = () => {
   if(document.body.classList.contains('edit')){ savePrefs(); ready(); }
-  else { document.body.classList.add('edit'); $('cfg').textContent = 'تم'; }
+  else { document.body.classList.add('edit'); icon('cfg','check','تم'); }
 };
 if(seen) ready(); else showStep();
 </script>

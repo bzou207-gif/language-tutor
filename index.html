@@ -58,6 +58,13 @@ body.live #top{display:none}
 @media (min-width:1100px){#bar{width:78px;align-items:center}}
 #rep{top:62px;border-radius:999px;padding:8px 16px;font-size:.95rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #rep:hover{filter:brightness(1.08)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin-top:10px}
+#abc button{width:auto;margin:0;padding:8px}
+#one,#choices{text-align:center}#words{font-size:1.3rem;margin-bottom:8px}#info{font-size:2rem;margin:10px}
+#pad{width:min(440px,100%);height:auto;aspect-ratio:1;touch-action:none;background:var(--card);border:1px solid var(--line);border-radius:12px}
+#choices button{margin:10px 6px;padding:14px 24px;font-size:1.6rem}
+body.letters #log{display:none!important}
+#one>div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#one>#info,#one>#words{display:block}
 </style>
 </head>
 <body>
@@ -71,7 +78,7 @@ body.live #top{display:none}
 <label data-step="3">اللغة التي تتعلمها<input id="target" value="الإنجليزية"></label>
 
 <label data-step="4">لماذا تتعلم هذه اللغة؟ (قد يُرسل جوابك إلينا دون اسمك)<select id="why"><option value="fun">للمتعة</option><option value="work">للعمل</option><option value="people">للتواصل مع الناس</option><option value="other">لغرض آخر</option></select></label>
-<label data-step="5">الوضع<select id="mode"><option value="free">محادثة حرة</option><option value="lesson">مبتدئ: دروس</option><option value="write">الكتابة</option></select></label>
+<label data-step="5">الوضع<select id="mode"><option value="free">محادثة حرة</option><option value="lesson">مبتدئ: دروس</option><option value="write">الكتابة</option><option value="letters">الحروف الإنجليزية</option></select></label>
 <label data-step="5" id="pickw" hidden>التمرين<select id="kind"><option value="copy">شاهد ثم قلّد (للمبتدئ)</option><option value="dictation">إملاء: اسمع واكتب</option><option value="situation">اكتب جملة عن موقف</option></select></label>
 <label data-step="5" id="pick" hidden>الوحدة 1: التحيات<select id="lesson"></select></label>
 <div id="top"><button id="cfg" hidden>⚙ الإعدادات</button><button id="theme"></button></div>
@@ -82,6 +89,8 @@ body.live #top{display:none}
 <p id="status">جاهز</p>
 <div id="log" aria-live="polite"></div>
 <div id="box" hidden><input id="answer" dir="auto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="اكتب جوابك هنا"><div id="keys" dir="auto"></div><button id="send">صحّح</button></div>
+<div id="abc" hidden><div id="one" hidden><div id="info" dir="ltr"></div><div id="words" dir="ltr"></div><canvas id="pad" width="280" height="280"></canvas>
+<div><button id="prev">السابق</button><button id="casing">A/a</button><button id="wipe">امسح</button><button id="judge">تحقق</button></div></div><div id="choices" dir="ltr"></div></div>
 </main>
 <dialog id="report"><p>صف المشكلة أو اقترح فكرة. تُرسل إلينا دون اسمك، فلا تكتب معلومات خاصة أو مفتاحك.</p>
 <textarea id="msg" rows="5" maxlength="1000"></textarea><p id="sent"></p><button id="push">أرسل</button><button id="shut">إغلاق</button></dialog>
@@ -128,6 +137,7 @@ function drawLessons(){
 }
 function instructions(){
   const t = $('target').value, n = $('native').value;
+  if($('mode').value === 'letters') return `You teach the English alphabet to a beginner. Explain in ${n}. Be very short. Do only what each message asks. You receive the result of each drawing check as a message: announce it naturally as your own remark. Never mention an app or checking system. Never judge a drawing before you receive its result; if asked earlier, say: press the check button.`;
   if($('mode').value === 'write') return `You are a patient writing tutor. The student is learning: ${t}. Explain in: ${n}. ` +
     `The student answers by typing. Use short, beginner-level phrases about greetings and daily life. ` +
     ($('kind').value === 'copy' ? `When asked for the next item, call show_word with one new short ${t} word or phrase and its meaning in ${n}, then say the ${t} word once, slowly, and nothing else. ` : '') +
@@ -202,6 +212,7 @@ function startMic(){
 
 function cleanup(){
   clearInterval(timer); clearTimeout(auto); hush();
+  document.body.classList.remove('letters'); $('abc').hidden = true; quiz = null; cur = null;
   phase = 'learn'; learned = []; word = ''; hint = null; $('keys').textContent = ''; $('answer').readOnly = false;
   if(ws){ ws.onclose = null; ws.close(); }
   if(proc) proc.disconnect();
@@ -265,6 +276,12 @@ async function start(){
         $('time').textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
       }, 500);
       $('sum').hidden = false;
+      if($('mode').value === 'letters'){
+        document.body.classList.add('letters'); $('sum').hidden = true; $('again').hidden = false; $('test').hidden = false;
+        $('abc').hidden = false; $('next').hidden = false;
+        let p = 0; try{ p = Number(localStorage.getItem('abcpos')) || 0; }catch(e){}
+        openLetter(p);
+      }
       if($('mode').value === 'write'){
         say($('kind').value === 'copy' ? 'انظر ثم قلّد' : 'استمع ثم اكتب'); $('box').hidden = false; $('next').hidden = false;
         $('again').hidden = $('kind').value === 'situation';
@@ -500,6 +517,123 @@ $('theme').onclick = () => {
   const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   setTheme(t); try{ localStorage.setItem('theme', t); }catch(e){}
 };
+
+const ABC = 'Apple,Ant,Arm|Ball,Book,Bed|Cat,Car,Cup|Dog,Door,Day|Egg,Eye,Ear|Fish,Food,Five|Girl,Green,Good|House,Hand,Hat|Ice,Ink,Insect|Juice,Job,Jam|King,Key,Kite|Lion,Leg,Lemon|Moon,Milk,Map|Nose,Name,Nine|Orange,One,Old|Pen,Park,Pig|Queen,Quick,Quiet|Rain,Red,Room|Sun,Sea,Six|Tree,Ten,Table|Umbrella,Up,Uncle|Van,Voice,Very|Water,Window,Week|Box,Fox,Six|Yellow,Yes,You|Zoo,Zero,Zebra'
+  .split('|').map((w,i) => [String.fromCharCode(65+i), w.split(',')]);
+let cur = null, lower = false, quiz = null, pos = 0;
+const el = (tag, text, press, parent) => { const x = document.createElement(tag); x.textContent = text; x.onclick = press; parent.appendChild(x); return x; };
+function openLetter(i){
+  clearTimeout(auto); quiz = null; pos = (i + 26) % 26; lower = false;
+  try{ localStorage.setItem('abcpos', pos); }catch(e){}
+  const [l, words] = ABC[pos]; cur = l; $('choices').textContent = ''; $('one').hidden = false;
+  $('info').textContent = `${l} ${l.toLowerCase()}  (${pos + 1}/26)`; $('words').textContent = words.join(' · ');
+  clearPad(); hush(); say('اسمع، وكرّر، ثم اتبع الخطوط حسب الأرقام');
+  tell(`Teach only the English letter "${l}": its name, its usual sound, and the words ${words.join(', ')} with their meanings. Then ask me to repeat, and give short feedback on my pronunciation.`);
+}
+const layer = () => Object.assign(document.createElement('canvas'), {width:280, height:280});
+function paint(ctx, ch, style, wide){
+  ctx.font = 'bold 210px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = ctx.strokeStyle = style; ctx.lineWidth = wide; ctx.lineJoin = 'round';
+  ctx.fillText(ch, 140, 150); if(wide) ctx.strokeText(ch, 140, 150);
+}
+const PEN = {up:'50,0a|50,aa|27,87;00,0a|00,60,91,93,65,05|05,75,a7,a8,7a,0a;92,70,30,02,08,3a,7a,98;00,0a|00,50,93,a5,97,5a,0a;00,0a|00,a0|05,85|0a,aa;00,0a|00,a0|05,85;92,70,30,03,07,3a,7a,a8,a5,55;00,0a|a0,aa|05,a5;50,5a;a0,a7,8a,5a,2a,07,06;00,0a|a0,05|35,aa;00,0a,aa;00,0a|00,58,a0,aa;00,0a|00,aa,a0;50,20,03,07,2a,5a,8a,a7,a3,80,50;00,0a|00,70,a2,a3,75,05;50,20,02,06,29,79,a6,a2,80,50|67,aa;00,0a|00,70,a2,a3,75,05|45,aa;91,70,30,02,03,25,85,a7,a8,7a,3a,09;00,a0|50,5a;00,07,3a,7a,a7,a0;00,5a,a0;00,2a,53,8a,a0;00,aa|a0,0a;00,55|a0,55,5a;00,a0,0a,aa'.split(';'), low:'11,30,70,91,9a,aa|94,35,06,08,2a,6a,98;00,0a|06,34,74,a6,a8,7a,3a,08;92,70,30,03,07,3a,7a,98;a0,aa|a6,74,34,06,08,3a,7a,a8;05,a5,a3,70,30,03,07,3a,7a,98;a0,70,52,5a|03,a3;a1,70,30,02,04,36,76,a5|a0,a8,8a,3a,19;00,0a|06,34,74,a5,aa;53,5a|50,50;73,78,5a,1a|70,70;00,0a|93,07|36,aa;50,5a;00,0a|02,20,40,52,5a|52,70,90,a2,aa;00,0a|03,30,70,a3,aa;50,20,03,07,2a,5a,8a,a7,a3,80,50;00,0a|02,30,70,a2,a4,76,36,05;a0,aa|a2,70,30,02,04,36,76,a5;00,0a|03,30,70,91;91,70,30,02,03,25,85,a7,a8,7a,3a,09;40,48,6a,9a|03,93;00,07,3a,6a,a7|a0,aa;00,5a,a0;00,2a,53,8a,a0;00,aa|a0,0a;00,57|a0,57,3a,1a;00,a0,0a,aa'.split(';')};
+function guide(c, ch){
+  const d = shape(ch)[0]; let x0 = 280, y0 = 280, x1 = 0, y1 = 0;
+  for(let y = 0; y < 280; y++) for(let x = 0; x < 280; x++) if(d[(y*280+x)*4+3] > 128){ x0 = Math.min(x0,x); x1 = Math.max(x1,x); y0 = Math.min(y0,y); y1 = Math.max(y1,y); }
+  if(x1 < x0) return;
+  const ix = Math.min(17, (x1-x0)/2), iy = Math.min(17, (y1-y0)/2), starts = [];
+  const list = (ch === ch.toUpperCase() ? PEN.up : PEN.low)[ch.toUpperCase().charCodeAt(0) - 65].split('|');
+  c.save(); c.lineWidth = 3; c.strokeStyle = c.fillStyle = '#f59e0b';
+  const at = p => [x0 + ix + parseInt(p[0],16)/10*(x1-x0-2*ix), y0 + iy + parseInt(p[1],16)/10*(y1-y0-2*iy)];
+  list.forEach(s => {
+    const pts = s.split(',').map(at), [ax,ay] = pts[pts.length-2] || pts[0], [bx,by] = pts[pts.length-1];
+    c.setLineDash([7,6]); c.beginPath(); pts.forEach((p,i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke(); c.setLineDash([]);
+    if(Math.hypot(bx-ax, by-ay) > 4){ const g = Math.atan2(by-ay, bx-ax); c.beginPath(); c.moveTo(bx,by);
+      c.lineTo(bx-11*Math.cos(g-.5), by-11*Math.sin(g-.5)); c.lineTo(bx-11*Math.cos(g+.5), by-11*Math.sin(g+.5)); c.closePath(); c.fill(); }
+  });
+  list.forEach((s,n) => {
+    let [x,y] = at(s.split(',')[0]);
+    while(starts.some(([a,b]) => Math.hypot(a-x, b-y) < 17)) x += 18;
+    starts.push([x,y]);
+    c.fillStyle = '#f59e0b'; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill();
+    c.fillStyle = '#111'; c.font = 'bold 13px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n+1, x, y+1);
+  });
+  c.restore();
+}
+let ink = null, drawing = false;
+function clearPad(){
+  const c = $('pad').getContext('2d'); if(!c || !cur) return;
+  ink = layer(); c.clearRect(0,0,280,280); const ch = lower ? cur.toLowerCase() : cur; paint(c, ch, 'rgba(128,128,128,.3)', 0); guide(c, ch);
+}
+function stroke(e, start){
+  const r = $('pad').getBoundingClientRect(), x = (e.clientX - r.left) * 280 / r.width, y = (e.clientY - r.top) * 280 / r.height;
+  [$('pad'), ink].forEach(cv => {
+    const c = cv.getContext('2d'); c.lineCap = c.lineJoin = 'round'; c.lineWidth = 22; c.strokeStyle = '#0ea5e9';
+    if(start){ c.beginPath(); c.moveTo(x, y); }
+    c.lineTo(x, y); c.stroke();
+  });
+}
+const shapes = {};
+function shape(ch){
+  if(!shapes[ch]) shapes[ch] = [0, 30].map(wide => { const l = layer(); paint(l.getContext('2d'), ch, '#000', wide); return l.getContext('2d').getImageData(0,0,280,280).data; });
+  return shapes[ch];
+}
+// how well the drawing fits one letter: how much of it is covered, and how much ink stays near it
+function fit(u, ch){
+  const [t, z] = shape(ch); let need = 0, got = 0, used = 0, near = 0;
+  for(let i = 3; i < u.length; i += 4){
+    if(t[i] > 128){ need++; if(u[i] > 128) got++; }
+    if(u[i] > 128){ used++; if(z[i] > 128) near++; }
+  }
+  const cover = need ? got / need : 0, clean = used ? near / used : 0;
+  return {cover, clean, score: cover + clean ? 2 * cover * clean / (cover + clean) : 0};
+}
+function judgeDrawing(u, ch){
+  const mine = fit(u, ch), isLower = ch !== ch.toUpperCase();
+  let best = ch, top = mine.score;
+  ABC.forEach(([l]) => { const o = isLower ? l.toLowerCase() : l, s = fit(u, o).score; if(s > top + 0.02){ best = o; top = s; } });
+  return {ok: best === ch && mine.cover > 0.55 && mine.clean > 0.8, best, ...mine};
+}
+function checkTrace(){
+  if(!ink || !cur) return;
+  const ch = lower ? cur.toLowerCase() : cur, v = judgeDrawing(ink.getContext('2d').getImageData(0,0,280,280).data, ch);
+  clearTimeout(auto);
+  // the app looks at the drawing, the tutor speaks the verdict
+  const result = !v.ok
+    ? (v.best !== ch && v.cover > 0.3 ? `wrong: it looks like "${v.best}" instead of "${ch}"; ask to erase and retry`
+      : v.cover <= 0.55 ? `incomplete: ask to trace the whole shape of "${ch}"` : `too far outside the letter "${ch}": ask to erase and retry`)
+    : !lower ? `correct capital "${ch}": praise, and ask to draw the small letter now` : `correct small "${ch}": praise, we move to the next letter`;
+  say(v.ok ? '✓' : '✗');
+  hush(); tell(`Result of checking my drawing: ${result}. Tell me this as your own remark, in one very short sentence in ${$('native').value}.`);
+  if(!v.ok) return;
+  if(!lower) auto = setTimeout(() => { lower = true; clearPad(); say(''); }, 1500);
+  else auto = setTimeout(() => openLetter(pos + 1), 4500);
+}
+function startQuiz(){ clearTimeout(auto); quiz = {left:5, score:0}; $('one').hidden = true; question(); }
+function question(){
+  $('choices').textContent = ''; hush();
+  if(!quiz.left){ const n = quiz.score; openLetter(pos); return say(`نتيجتك ${n} من 5`); }
+  quiz.left--;
+  const answer = ABC[Math.floor(Math.random() * Math.max(pos + 1, 4))][0];
+  const opts = new Set([answer]); while(opts.size < 4) opts.add(ABC[Math.floor(Math.random()*26)][0]);
+  say('أي حرف سمعت؟'); let done = false;
+  [...opts].sort().forEach(l => el('button', l, () => {
+    if(done) return; done = true;
+    if(l === answer){ quiz.score++; say('صحيح!'); } else say(`لا، كان ${answer}`);
+    const q = quiz; setTimeout(() => { if(quiz === q) question(); }, 1200);
+  }, $('choices')));
+  tell(`Say only the name of the English letter "${answer}", once.`);
+}
+$('pad').onpointerdown = e => { if(!ink) return; drawing = true; stroke(e, true); };
+$('pad').onpointermove = e => { if(drawing) stroke(e); };
+$('pad').onpointerup = $('pad').onpointercancel = $('pad').onpointerleave = () => drawing = false;
+$('wipe').onclick = () => { clearTimeout(auto); clearPad(); say(''); };
+$('judge').onclick = checkTrace;
+$('casing').onclick = () => { clearTimeout(auto); lower = !lower; clearPad(); };
+$('prev').onclick = () => openLetter(pos - 1);
+const wordNext = $('next').onclick;
+$('next').onclick = () => $('mode').value === 'letters' ? openLetter(pos + 1) : wordNext();
+const lessonTest = $('test').onclick;
+$('test').onclick = () => $('mode').value === 'letters' ? startQuiz() : lessonTest();
 
 let step = 1;
 function showStep(){

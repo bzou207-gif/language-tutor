@@ -25,7 +25,7 @@ Use Chrome, Brave or Safari, not the browser inside a messaging app.
 - Writing mode: dictation and situation sentences with corrections. No microphone needed.
 - No server, no subscription.
 
-The interface is currently in Arabic.
+The interface is in English by default; Arabic can be selected on the first screen or in Settings.
 
 ## Privacy and limits
 

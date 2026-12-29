@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>معلّم اللغة: تجربة</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Nunito:wght@400;700;800&display=swap">
 <style>
 :root{--bg:#f3f7f6;--card:#fff;--ink:#12312f;--mute:#5b7472;--line:#cfdedc;--act:#0b6e63;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1f1e;--card:#172b2a;--ink:#e6f2f0;--mute:#9ab5b2;--line:#2d4745;--act:#1f8f82;color-scheme:dark}}
@@ -66,6 +68,21 @@ body.live #top{display:none}
 body.letters #log{display:none!important}
 #one>div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#one>#info,#one>#words{display:block}
 @media (max-width:900px){body.ready:not(.live) main{padding-top:112px}}
+body{font-family:Nunito,Cairo,"Segoe UI",Tahoma,sans-serif;min-height:100vh;
+  background:radial-gradient(900px 500px at 10% -10%,color-mix(in srgb,var(--act) 22%,transparent),transparent),radial-gradient(800px 500px at 110% 110%,color-mix(in srgb,#8b5cf6 16%,transparent),transparent),var(--bg);background-attachment:fixed}
+h1{font-size:2rem;font-weight:800}
+button{border-radius:14px;box-shadow:0 6px 16px rgba(0,0,0,.14);transition:transform .15s,filter .15s}
+button:hover{filter:brightness(1.08)}button:active{transform:scale(.96)}
+input:not([type=checkbox]),select,textarea{border-radius:14px;box-shadow:0 3px 10px rgba(0,0,0,.06)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--act) 55%,transparent);outline-offset:1px}
+#log div,#bar,dialog{border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.10)}
+#modeBox{display:none!important}
+#cards{display:none;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+body.setup.s5 #cards,body.ready:not(.live):not(.edit) #cards{display:grid}
+#cards .mc{margin:0;padding:18px 8px;background:var(--card);color:var(--ink);border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:4px}
+#cards .mc span{font-size:2.2rem}
+#cards .mc[aria-pressed=true]{border-color:var(--act);background:color-mix(in srgb,var(--act) 16%,var(--card))}
+@media (prefers-reduced-motion:reduce){button{transition:none}}
 </style>
 </head>
 <body>
@@ -80,7 +97,8 @@ body.letters #log{display:none!important}
 <label data-step="3">اللغة التي تتعلمها<input id="target" value="English"></label>
 
 <label data-step="4">لماذا تتعلم هذه اللغة؟ (قد يُرسل جوابك إلينا دون اسمك)<select id="why"><option value="fun">للمتعة</option><option value="work">للعمل</option><option value="people">للتواصل مع الناس</option><option value="other">لغرض آخر</option></select></label>
-<label data-step="5">الوضع<select id="mode"><option value="free">محادثة حرة</option><option value="lesson">مبتدئ: دروس</option><option value="write">الكتابة</option><option value="letters">الحروف الإنجليزية</option></select></label>
+<div id="cards"><button type="button" class="mc" data-mode="free"><span aria-hidden="true">🗣️</span><b>محادثة حرة</b></button><button type="button" class="mc" data-mode="lesson"><span aria-hidden="true">📚</span><b>مبتدئ: دروس</b></button><button type="button" class="mc" data-mode="write"><span aria-hidden="true">✍️</span><b>الكتابة</b></button><button type="button" class="mc" data-mode="letters"><span aria-hidden="true">🔤</span><b>الحروف الإنجليزية</b></button></div>
+<label data-step="5" id="modeBox">الوضع<select id="mode"><option value="free">محادثة حرة</option><option value="lesson">مبتدئ: دروس</option><option value="write">الكتابة</option><option value="letters">الحروف الإنجليزية</option></select></label>
 <label data-step="5" id="pickw" hidden>التمرين<select id="kind"><option value="copy">شاهد ثم قلّد (للمبتدئ)</option><option value="dictation">إملاء: اسمع واكتب</option><option value="situation">اكتب جملة عن موقف</option></select></label>
 <label data-step="5" id="pick" hidden>الوحدة 1: التحيات<select id="lesson"></select></label>
 <div id="top"><button id="cfg" hidden>⚙ الإعدادات</button><button id="theme"></button></div>
@@ -721,6 +739,10 @@ new MutationObserver(list => list.forEach(m => m.type === 'childList' ? m.addedN
   .observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:ATTRS});
 $('ui').onchange = () => { ui = $('ui').value; try{ localStorage.setItem('ui', ui); }catch(e){} applyLang(); };
 applyLang();
+// big cards that drive the hidden mode list
+function drawCards(){ document.querySelectorAll('.mc').forEach(c => c.setAttribute('aria-pressed', c.dataset.mode === $('mode').value)); }
+document.querySelectorAll('.mc').forEach(c => c.onclick = () => { $('mode').value = c.dataset.mode; $('mode').onchange(); drawCards(); });
+drawCards();
 </script>
 </body>
 </html>

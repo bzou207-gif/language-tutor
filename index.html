@@ -65,17 +65,19 @@ body.live #top{display:none}
 #choices button{margin:10px 6px;padding:14px 24px;font-size:1.6rem}
 body.letters #log{display:none!important}
 #one>div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#one>#info,#one>#words{display:block}
+@media (max-width:900px){body.ready:not(.live) main{padding-top:112px}}
 </style>
 </head>
 <body>
 <main>
 <h1>معلّم اللغة: تجربة أولى</h1>
 <p>المفتاح يُرسل إلى Google فقط، ولا يُحفظ إلا إذا اخترت ذلك. استعمل مفتاحاً مجانياً. تنبيه: قد تستخدم Google محادثات الطبقة المجانية لتحسين منتجاتها، فلا تذكر معلومات خاصة.</p>
-<label data-step="1">لغتك الأم (بها يشرح المعلّم)<input id="native" value="العربية"></label>
+<label data-step="1">Language / اللغة<select id="ui"><option value="en">English</option><option value="ar">العربية</option></select></label>
+<label data-step="1">لغتك الأم (بها يشرح المعلّم)<input id="native" value=""></label>
 <label data-step="2">مفتاح API<input id="key" type="password" dir="ltr" autocomplete="off"></label>
 <details id="how"><summary>كيف أحصل على مفتاح مجاني؟</summary><ol><li>افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> وسجّل الدخول.</li><li>اضغط Create API key.</li><li>انسخه والصقه هنا.</li></ol><p>لا تُضف بطاقة بنكية. الخدمة لمن عمره 18 سنة أو أكثر.</p></details>
 <label data-step="2"><input id="keep" type="checkbox"> تذكّر المفتاح على هذا الجهاز (لا تفعّلها على جهاز مشترك)</label>
-<label data-step="3">اللغة التي تتعلمها<input id="target" value="الإنجليزية"></label>
+<label data-step="3">اللغة التي تتعلمها<input id="target" value="English"></label>
 
 <label data-step="4">لماذا تتعلم هذه اللغة؟ (قد يُرسل جوابك إلينا دون اسمك)<select id="why"><option value="fun">للمتعة</option><option value="work">للعمل</option><option value="people">للتواصل مع الناس</option><option value="other">لغرض آخر</option></select></label>
 <label data-step="5">الوضع<select id="mode"><option value="free">محادثة حرة</option><option value="lesson">مبتدئ: دروس</option><option value="write">الكتابة</option><option value="letters">الحروف الإنجليزية</option></select></label>
@@ -421,7 +423,7 @@ function advance(){
   if(phase === 'learn' && learned.length >= 5){ phase = 'test'; queue = shuffle([...learned]); score = 0; missed = new Set(); }
   if(phase === 'test'){
     if(queue.length) return ask(queue.shift());
-    view([[`${score} من 5 من أول محاولة`,'word']]); $('keys').textContent = ''; word = ''; $('send').disabled = true;
+    view([[tr(`${score} من 5 من أول محاولة`),'word']]); $('keys').textContent = ''; word = ''; $('send').disabled = true;
     phase = 'learn'; learned = []; say('جولة جديدة بعد قليل'); auto = setTimeout(advance, 4000);
     return;
   }
@@ -675,6 +677,50 @@ $('cfg').onclick = () => {
   else { document.body.classList.add('edit'); icon('cfg','check','تم'); }
 };
 if(seen) ready(); else showStep();
+// Interface language: the code is written in Arabic, this translates it for display
+const EN = {"معلّم اللغة: تجربة":"Language tutor","معلّم اللغة: تجربة أولى":"Language Tutor","المفتاح يُرسل إلى Google فقط، ولا يُحفظ إلا إذا اخترت ذلك. استعمل مفتاحاً مجانياً. تنبيه: قد تستخدم Google محادثات الطبقة المجانية لتحسين منتجاتها، فلا تذكر معلومات خاصة.":"Your key is sent only to Google, and is saved only if you choose so. Use a free key. Note: Google may use free-tier conversations to improve its products, so avoid private information.","لغتك الأم (بها يشرح المعلّم)":"Your native language (the tutor explains in it)","مفتاح API":"API key","كيف أحصل على مفتاح مجاني؟":"How do I get a free key?","افتح":"Open","وسجّل الدخول.":"and sign in.","اضغط Create API key.":"Click Create API key.","انسخه والصقه هنا.":"Copy it and paste it here.","لا تُضف بطاقة بنكية. الخدمة لمن عمره 18 سنة أو أكثر.":"No bank card needed. For users aged 18 or over.","تذكّر المفتاح على هذا الجهاز (لا تفعّلها على جهاز مشترك)":"Remember the key on this device (not on a shared one)","اللغة التي تتعلمها":"Language you are learning","لماذا تتعلم هذه اللغة؟ (قد يُرسل جوابك إلينا دون اسمك)":"Why are you learning it? (your answer may be sent to us anonymously)","للمتعة":"For fun","للعمل":"For work","للتواصل مع الناس":"To talk with people","لغرض آخر":"Something else","الوضع":"Mode","محادثة حرة":"Free conversation","مبتدئ: دروس":"Beginner lessons","الكتابة":"Writing","الحروف الإنجليزية":"English letters","التمرين":"Exercise","شاهد ثم قلّد (للمبتدئ)":"See and copy (beginner)","إملاء: اسمع واكتب":"Dictation: listen and write","اكتب جملة عن موقف":"Write about a situation","الوحدة 1: التحيات":"Unit 1: Greetings","الجلسة 1: الكلمات":"Session 1: Words","الجلسة 2: الجمل":"Session 2: Sentences","الجلسة 3: الموقف":"Session 3: Situation","⚙ الإعدادات":"⚙ Settings","الإعدادات":"Settings","تم":"Done","💬 مشكلة أو فكرة؟":"💬 Problem or idea?","التالي":"Next","رجوع":"Back","ابدأ الدراسة":"Start studying","ابدأ المحادثة":"Start","أنهِ المحادثة":"Stop","اختبرني الآن":"Test me","اختبرني":"Test me","أعد النطق":"Say it again","ملخص أخطائي":"My mistakes","جاهز":"Ready","اكتب جوابك هنا":"Type your answer here","صحّح":"Check","السابق":"Previous","امسح":"Erase","تحقق":"Check","صف المشكلة أو اقترح فكرة. تُرسل إلينا دون اسمك، فلا تكتب معلومات خاصة أو مفتاحك.":"Describe the problem or suggest an idea. It is sent anonymously, so do not include private information or your key.","أرسل":"Send","إغلاق":"Close","لم تُكمل اختبار هذه الجلسة. إن أنهيت الآن ستبدأها من أولها. هل تريد الإنهاء؟":"You have not finished this session's test. If you stop now you will start it over. Stop?","أكمل الدرس":"Keep learning","نعم، أنهِ":"Yes, stop","ضع المفتاح أولاً":"Enter your key first","اسمح للمتصفح باستعمال الميكروفون":"allow the browser to use the microphone","لا يوجد ميكروفون موصول":"no microphone is connected","جاري الاتصال...":"Connecting...","تكلّم الآن":"Speak now","انظر ثم قلّد":"Look, then copy","استمع ثم اكتب":"Listen, then write","الخادم سينهي الاتصال قريباً":"The server will close the connection soon","أحسنت، انتقل للجلسة التالية.":"Well done, go to the next session.","أعد هذه الجلسة لتثبيتها.":"Repeat this session to make it stick.","اكتبها من ذاكرتك":"Write it from memory","أكملتها! ستعود إليك لاحقاً":"Completed! It will come back later","هذا هو الحرف، أكمل":"Here is the letter, carry on","ليس هذا الحرف، حاول مرة أخرى":"Not that letter, try again","اختر الحرف الناقص":"Pick the missing letter","ليست مطابقة، انظر وحاول مرة أخرى":"Not quite, look and try again","أحسنت!":"Well done!","صحيح!":"Correct!","فيها حروف زائدة، اكتبها من جديد":"Extra letters, type it again","جولة جديدة بعد قليل":"New round in a moment","كلمة جديدة...":"New word...","اقرأ الموقف ثم اكتب":"Read the situation, then write","التصحيح":"Correction","وصلنا، شكراً!":"Received, thank you!","تعذر الإرسال، حاول لاحقاً.":"Could not send, try later.","الإبلاغ لم يُفعّل بعد.":"Reporting is not enabled yet.","الوضع الفاتح":"Light mode","الوضع الداكن":"Dark mode","اسمع، وكرّر، ثم اتبع الخطوط حسب الأرقام":"Listen, repeat, then trace the numbered lines","أي حرف سمعت؟":"Which letter did you hear?","انقطع الإنترنت. تأكد من اتصالك ثم ابدأ من جديد.":"You are offline. Check your connection and start again.","المفتاح غير صالح. انسخه من جديد وضعه في الإعدادات ⚙":"Invalid key. Copy it again and paste it in Settings ⚙","وصلت إلى حد الاستعمال المجاني. انتظر قليلاً أو عد غداً. لا حاجة إلى بطاقة بنكية.":"You reached the free limit. Wait a while or come back tomorrow. No bank card needed.","انتهت المدة القصوى للجلسة. ابدأ من جديد.":"Maximum session length reached. Start again.","النموذج غير متاح حالياً. أبلغنا بالزر الأصفر.":"The model is unavailable. Tell us with the yellow button.","تعذر الاتصال. تأكد من الإنترنت ومن صحة المفتاح.":"Could not connect. Check your internet and your key."};
+const RULES = [
+  [/^تعذر استعمال الميكروفون: (.*)$/, m => 'Microphone error: ' + tr(m[1])],
+  [/^نتيجتك (\d)\/5\. (.*)$/, m => `Your score: ${m[1]}/5. ${tr(m[2])}`],
+  [/^نتيجتك (\d) من 5$/, m => `Your score: ${m[1]} of 5`],
+  [/^انظر ثم قلّد \((\d) من 5\)$/, m => `Look, then copy (${m[1]} of 5)`],
+  [/^(\d) من 5 من أول محاولة$/, m => `${m[1]} of 5 on the first try`],
+  [/^أنهيت المحادثة عند (.*)$/, m => 'You stopped at ' + m[1]],
+  [/^لا، كان (.)$/, m => 'No, it was ' + m[1]],
+  [/^انتهى الاتصال \(الرمز (\d+)\)/, m => `Connection closed (code ${m[1]}). Try again; if it repeats, tell us with the yellow button.`],
+  [/^(الجلسة \d: \S+)(.*)$/, m => tr(m[1]) + m[2]]
+];
+const AR = /[\u0600-\u06ff]/;
+let ui = 'en'; try{ ui = localStorage.getItem('ui') || 'en'; }catch(e){}
+function tr(s){
+  const k = s.trim();
+  if(ui === 'ar' || !AR.test(k)) return s;
+  if(EN[k]) return s.replace(k, EN[k]);
+  for(const [re, f] of RULES){ const m = k.match(re); if(m) return f(m); }
+  return s;
+}
+const ATTRS = ['placeholder','title','aria-label'];
+function swap(o, key, value, set){   // remember the Arabic original so it can come back
+  o.orig = o.orig || {};
+  if(AR.test(value)){ const t = tr(value); if(t !== value){ o.orig[key] = [value, t]; set(t); } }
+  else if(ui === 'ar' && o.orig[key] && o.orig[key][1] === value) set(o.orig[key][0]);
+}
+function translate(node){
+  const elem = node.nodeType === 3 ? node.parentElement : node;
+  if(!elem || elem.closest('#log,#ui,#keys,script,style')) return;
+  if(node.nodeType === 3) return swap(node, 'text', node.nodeValue, v => node.nodeValue = v);
+  ATTRS.forEach(a => { if(node.hasAttribute(a)) swap(node, a, node.getAttribute(a), v => node.setAttribute(a, v)); });
+  [...node.childNodes].forEach(translate);
+}
+function applyLang(){
+  document.documentElement.lang = ui; document.documentElement.dir = ui === 'ar' ? 'rtl' : 'ltr';
+  $('ui').value = ui; translate(document.body);
+  document.title = ui === 'ar' ? 'معلّم اللغة' : 'Language Tutor';
+}
+new MutationObserver(list => list.forEach(m => m.type === 'childList' ? m.addedNodes.forEach(translate) : translate(m.target)))
+  .observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:ATTRS});
+$('ui').onchange = () => { ui = $('ui').value; try{ localStorage.setItem('ui', ui); }catch(e){} applyLang(); };
+applyLang();
 </script>
 </body>
 </html>

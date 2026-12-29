@@ -318,14 +318,14 @@ async function start(){
   };
   sock.onclose = e => {
     if(ws !== sock) return;
-    say(`انتهى الاتصال عند ${$('time').textContent} (الرمز ${e.code}) ${e.reason}`);
+    say(explain(e.code, e.reason));
     cleanup();
   };
 }
 
 $('sum').onclick = () => {
   if(ws && ws.readyState === 1) ws.send(JSON.stringify({realtimeInput:{text:
-    `Summarize my mistakes and the new words from this conversation, briefly, in ${$('native').value}.`}}));
+    `Summarize my mistakes and the new words from this conversation, briefly, in ${$('native').value}. For my most frequent mistake, add one simple rule or tip to avoid it next time. If I made no mistakes, say so.`}}));
 };
 
 $('test').onclick = () => {
@@ -634,6 +634,18 @@ const wordNext = $('next').onclick;
 $('next').onclick = () => $('mode').value === 'letters' ? openLetter(pos + 1) : wordNext();
 const lessonTest = $('test').onclick;
 $('test').onclick = () => $('mode').value === 'letters' ? startQuiz() : lessonTest();
+
+// turn the server's English closing reason into a message the user can act on
+function explain(code, reason){
+  const why = String(reason || '');
+  if(navigator.onLine === false) return 'انقطع الإنترنت. تأكد من اتصالك ثم ابدأ من جديد.';
+  if(/api.?key|unauthenticated|permission.?denied/i.test(why)) return 'المفتاح غير صالح. انسخه من جديد وضعه في الإعدادات ⚙';
+  if(/quota|exhausted|rate.?limit|billing/i.test(why)) return 'وصلت إلى حد الاستعمال المجاني. انتظر قليلاً أو عد غداً. لا حاجة إلى بطاقة بنكية.';
+  if(/session duration/i.test(why)) return 'انتهت المدة القصوى للجلسة. ابدأ من جديد.';
+  if(/not found|not supported/i.test(why)) return 'النموذج غير متاح حالياً. أبلغنا بالزر الأصفر.';
+  if(code === 1006) return 'تعذر الاتصال. تأكد من الإنترنت ومن صحة المفتاح.';
+  return `انتهى الاتصال (الرمز ${code}). حاول من جديد، وإن تكرر أبلغنا بالزر الأصفر.`;
+}
 
 let step = 1;
 function showStep(){
